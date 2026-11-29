@@ -37,3 +37,20 @@ test("collapsed instruction documents defer rendering expensive Markdown", () =>
   function Body(): never { throw new Error("Should not mount while collapsed"); }
   expect(() => renderToString(<RoutineDocument title="A job" markdown="# A job"><Body /></RoutineDocument>)).not.toThrow();
 });
+
+test("routine projection only leaves a fence on a matching, long-enough, bare closer", () => {
+  const quoted = "~~~~\n```\n# In backticks\n~~~\n# Closer too short\n~~~~ md\n# Closer has info\n~~~~~\n";
+  expect(routineDocument(`New event on repo\n\n${quoted}# Real job\nDo it.`)).toEqual({
+    context: `New event on repo\n\n${quoted}`.trimEnd(),
+    body: "# Real job\nDo it.",
+    content: "Do it.",
+    title: "Real job",
+  });
+  expect(routineDocument("Triggered by cron\n   ```\n# Indented fence\n   ```\n# Job\n")?.title).toBe("Job");
+});
+
+test("routine projection recognises every hook prefix and strips closing hashes from the title", () => {
+  expect(routineDocument("3 new events on repo\n\n# Nightly sweep ##\nBody")?.title).toBe("Nightly sweep");
+  expect(routineDocument("\n## Incoming hooks · github\n\n# Batch job\nBody")?.title).toBe("Batch job");
+  expect(routineDocument("## Incoming hookshot\n\n# Not a hook\nBody")).toBeNull();
+});
